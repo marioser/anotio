@@ -54,7 +54,7 @@ fn check(releases: &str, https_only: bool, current: Version) -> Option<Version> 
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_global(Some(Duration::from_secs(30)))
         .user_agent(concat!("Anotio/", env!("CARGO_PKG_VERSION")))
-        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build())
+        .tls_config(crate::speakr::tls_config())
         .build()
         .into();
     let mut response = agent.get(releases).call().ok()?;

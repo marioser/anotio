@@ -20,11 +20,20 @@ pub enum ApiError {
 /// Why signing in failed: the field of the form it is about, and the text for the user.
 pub type SignInError = (&'static str, String);
 
+/// The system's TLS with the system's trusted roots: ureq's default is its own bundled list, which
+/// refuses servers Windows and macOS trust, such as behind a company's TLS inspection.
+pub(crate) fn tls_config() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::NativeTls)
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build()
+}
+
 fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(15)))
-        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build())
+        .tls_config(tls_config())
         // The password and the token go only to the address the user typed.
         .max_redirects(0)
         .build()
@@ -173,6 +182,14 @@ fn multipart(boundary: &str, fields: &[(&str, &str)], file_name: &str, file: imp
 mod tests {
     use super::*;
     use crate::store::Language;
+
+    #[test]
+    fn https_trusts_the_system_roots_and_still_verifies() {
+        let agent = agent();
+        let tls = agent.config().tls_config();
+        assert!(matches!(tls.root_certs(), ureq::tls::RootCerts::PlatformVerifier), "{:?}", tls.root_certs());
+        assert!(!tls.disable_verification());
+    }
 
     #[test]
     fn plain_http_only_in_the_local_network() {
