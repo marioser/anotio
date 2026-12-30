@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Anotio</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #1c2120; --side: #161a19; --card: #272d2b; --selected: #2f3834; --segment: #434e49; --quiet: #333c38;
+    --text: #eef2f0; --soft: #a3aea9; --nav: #b4beb9; --line: #56625d; --rule: #343c39; --track: #3a4440;
+    --you: #7cc9a2; --them: #9dbdeb; --on-you: #0f2118; --danger: #f47a68; --on-danger: #2a0b06;
+    --warn: #f2c078; --bad: #ff9c8d; --dim: #46514d; --paused: #5b6662;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; overflow: hidden; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--text); background: transparent; user-select: none; cursor: default; }
+  h1, h2 { margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; }
+  button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
+  button { height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
+  .primary { background: var(--you); color: var(--on-you); font-weight: 650; }
+  .outline { border: 1px solid var(--line); }
+  .link { color: var(--you); padding: 0 12px; }
+  .danger { background: var(--danger); color: var(--on-danger); }
+  input, textarea { width: 100%; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 16px; user-select: text; }
+  input { height: 46px; }
+  textarea { padding: 11px 14px; font-size: 15px; line-height: 22px; resize: none; }
+  [aria-invalid="true"] { border-color: var(--bad); }
+  select { appearance: none; -webkit-appearance: none; height: 44px; padding: 0 32px 0 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; text-overflow: ellipsis;
+    background: linear-gradient(45deg, transparent 50%, var(--soft) 50%) right 17px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--soft) 50%) right 12px center / 5px 5px no-repeat var(--card); }
+  .error { font-size: 13px; line-height: 18px; color: var(--bad); }
+  .error:empty, .warn:empty { display: none; }
+  .hint { font-size: 13px; line-height: 18px; color: var(--soft); }
+  .sub { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--soft); }
+  .row { min-height: 68px; flex-shrink: 0; border-bottom: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .name { font-weight: 500; line-height: 21px; }
+  .buttons { display: flex; flex-shrink: 0; gap: 4px; margin-right: -12px; }
+
+  .switch { flex-shrink: 0; width: 48px; padding: 0; }
+  .switch::before { content: ''; display: block; width: 48px; height: 28px; border-radius: 14px; background: radial-gradient(circle at 14px 14px, var(--text) 11px, transparent 11.5px) var(--line); }
+  .switch[aria-checked="true"]::before { background: radial-gradient(circle at 34px 14px, var(--on-you) 11px, transparent 11.5px) var(--you); }
+
+  .voice { display: flex; flex-direction: column; gap: 10px; font-weight: 600; line-height: 21px; }
+  .voice select { height: 46px; font-size: 15px; font-weight: 400; color: var(--text); }
+  .you { color: var(--you); }
+  .them { color: var(--them); }
+  .meter { height: 8px; flex-shrink: 0; margin-top: 10px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .meter i { display: block; width: 0; height: 100%; border-radius: 4px; background: var(--you); transition: width .1s linear; }
+  .meter.them i { background: var(--them); }
+  .shortcut { flex-shrink: 0; background: var(--card); font-size: 16px; font-weight: 400; }
+
+  #home { display: flex; height: 100vh; background: var(--bg); }
+  aside { width: 236px; flex-shrink: 0; padding: 24px 16px 20px; background: var(--side); display: flex; flex-direction: column; gap: 24px; overflow: auto; }
+  .brand { padding: 0 8px; display: flex; align-items: center; gap: 12px; }
+  .brand h1 { font-size: 20px; line-height: 26px; }
+  nav { display: flex; flex-direction: column; gap: 4px; }
+  nav button { padding: 0 12px; text-align: left; font-size: 15px; font-weight: 500; color: var(--nav); }
+  nav button[aria-pressed="true"] { background: var(--selected); color: var(--text); }
+  #record { margin-top: auto; flex-shrink: 0; height: auto; min-height: 52px; padding: 4px 12px; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 6px; font-size: 15px; }
+  #record .keys { font-size: 13px; font-weight: 500; }
+  .content { flex: 1; min-width: 0; padding: 30px 36px 32px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  .content section { display: flex; flex-direction: column; }
+  .content h2 { margin-bottom: 6px; }
+  .content .voice + .meter + .voice { margin-top: 22px; }
+  #audio h2 { margin-bottom: 14px; }
+  #audio .row { margin-top: 14px; }
+  .card { margin-top: 8px; padding: 18px 20px; border-radius: 12px; background: var(--card); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .card div { min-width: 0; overflow-wrap: anywhere; }
+  #host { font-size: 16px; line-height: 22px; font-weight: 600; }
+  #link { font-size: 14px; color: var(--soft); }
+  #link.on { color: var(--you); }
+
+  .page { height: 100vh; padding: 28px; overflow: auto; background: var(--bg); display: flex; flex-direction: column; gap: 22px; }
+  .page > * { flex-shrink: 0; }
+  form, fieldset, .step { display: flex; flex-direction: column; gap: 22px; }
+  .step { flex: 1 0 auto; }
+  .step .error { margin-top: -12px; }
+  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; gap: 18px; }
+  .field { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .field input, .field textarea { font-weight: 400; }
+  .segmented { padding: 4px; border-radius: 12px; background: var(--card); display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .segmented button { border-radius: 9px; }
+  .segmented [aria-pressed="true"] { background: var(--segment); }
+  .bottom { margin-top: auto; display: flex; gap: 8px; }
+  .bottom button { height: 48px; font-size: 16px; }
+  .bottom .primary { flex: 1; }
+  #audio-step { gap: 26px; }
+  #audio-step .meter { margin-top: -16px; }
+  #audio-step .row { border: 0; border-top: 1px solid var(--rule); padding-top: 20px; min-height: 0; }
+
+  .wave { display: flex; align-items: center; }
+  .col { width: 3px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px; }
+  .col span { display: flex; flex-direction: column; height: var(--half); }
+  .col span:first-child { justify-content: flex-end; }
+  .col b { height: 2px; border-radius: 2px; background: var(--dim); }
+  .col span:first-child b.on { background: var(--you); }
+  .col span:last-child b.on { background: var(--them); }
+  #bar.paused .col b { background: var(--paused); }
+  #timeline { --half: 28px; position: relative; height: 76px; padding-top: 18px; justify-content: space-between; }
+  .flag { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); }
+  .flag::before { content: ''; display: block; width: 12px; height: 9px; border-radius: 0 2px 2px 0; background: var(--text); }
+  .legend { margin-top: 10px; display: flex; gap: 16px; font-size: 13px; line-height: 18px; }
+  .legend span:last-child { margin-left: auto; color: var(--soft); }
+  .warn { font-size: 14px; line-height: 20px; color: var(--warn); }
+  #save footer { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+  .actions { min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .actions button { height: 46px; font-size: 15px; }
+  #discard { margin-left: -12px; padding: 0 12px; font-weight: 500; color: var(--soft); }
+
+  #bar, #toast { height: 100vh; border-radius: 14px; overflow: hidden; background: var(--bg); }
+  .strip { height: 64px; padding: 0 10px 0 18px; display: flex; align-items: center; gap: 14px; }
+  .clock { width: 104px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
+  #dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--danger); background: var(--danger); }
+  .paused #dot { border-color: var(--soft); background: transparent; }
+  #time { font-size: 18px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #state { font-size: 12px; line-height: 15px; color: var(--soft); }
+  .names { width: 70px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; line-height: 15px; font-weight: 500; text-align: right; white-space: nowrap; }
+  .names .silent { color: var(--warn); }
+  #history { --half: 19px; flex: 1; min-width: 0; margin-left: -4px; height: 40px; overflow: hidden; justify-content: flex-end; gap: 2px; }
+  .tools { flex-shrink: 0; display: flex; align-items: center; gap: 2px; }
+  .icon { position: relative; width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; }
+  #count { position: absolute; right: 2px; top: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 11px; line-height: 16px; font-weight: 700; }
+  .finish { margin-left: 6px; padding: 0 14px; display: flex; align-items: center; gap: 8px; }
+  .finish .keys { font-size: 13px; font-weight: 500; }
+  #silent { height: 57px; padding: 6px 10px 6px 18px; border-top: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+  #silent span { color: var(--warn); }
+
+  #toast { padding: 14px 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
+  #head { font-size: 16px; line-height: 22px; font-weight: 600; }
+  #head.warn { font-size: 16px; line-height: 22px; }
+  #detail { font-size: 14px; line-height: 18px; color: var(--soft); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  #progress { height: 40px; display: flex; align-items: center; gap: 12px; }
+  #progress .meter { flex: 1; height: 6px; margin: 0; }
+  #percent { width: 40px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+  #toast .actions { min-height: 40px; justify-content: flex-start; gap: 8px; }
+  #toast button { height: 40px; background: var(--quiet); }
+  #toast button[data-send="hide"].second { background: transparent; color: var(--soft); font-weight: 500; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div id="home" hidden>
+  <aside>
+    <div class="brand">
+      <svg aria-hidden="true" width="44" height="44" viewBox="100 100 824 824"><rect x="100" y="100" width="824" height="824" rx="186" fill="#22382f"/><path fill="none" stroke="#7cc9a2" stroke-width="72" stroke-linecap="round" d="M288 494v18M400 364v148M512 234v278M624 364v148M736 494v18"/><path fill="none" stroke="#9dbdeb" stroke-width="72" stroke-linecap="round" d="M288 612v178M400 612v78M512 612v1M624 612v78M736 612v178"/></svg>
+      <div><h1>Anotio</h1><div class="hint" id="version"></div></div>
+    </div>
+    <nav aria-label="Secciones">
+      <button type="button" data-section="cuenta">Cuenta de Speakr</button>
+      <button type="button" data-section="audio">Audio</button>
+      <button type="button" data-section="grabacion">Grabación</button>
+      <button type="button" data-section="notas">Notas y copias</button>
+    </nav>
+    <button type="button" id="record"><span></span><span class="keys"></span></button>
+  </aside>
+  <main class="content">
+    <div class="error" role="alert" data-error=""></div>
+    <section id="cuenta">
+      <h2>Cuenta de Speakr</h2>
+      <div class="card">
+        <div><div id="host"></div><div id="link"></div></div>
+        <button type="button" class="outline" id="open" data-send="open">Abrir Speakr</button>
+      </div>
+      <div class="row">
+        <div><div class="name">Usuario</div><div class="hint" id="who"></div></div>
+        <div class="buttons"><button type="button" class="link" id="change" data-send="setup"></button><button type="button" class="link" id="signout" data-send="signout">Cerrar sesión</button></div>
+      </div>
+      <div class="row" id="startup">
+        <div><div class="name">Abrir Anotio al iniciar sesión</div><div class="hint" id="startup-hint"></div></div>
+        <button type="button" class="switch" role="switch" data-set="startup" aria-label="Abrir Anotio al iniciar sesión"></button>
+      </div>
+      <div class="error" role="alert" data-error="startup"></div>
+      <div class="row" id="update-notice">
+        <div><div class="name">Avisar cuando haya una versión nueva</div><div class="hint">Consulta a GitHub una vez al día</div></div>
+        <button type="button" class="switch" role="switch" data-set="updateNotice" aria-label="Avisar cuando haya una versión nueva"></button>
+      </div>
+      <div class="row" id="newer"><div class="name" role="status"></div><button type="button" class="outline" data-send="download">Descargar</button></div>
+      <div class="row" id="pending"><div class="name" role="status"></div><button type="button" class="outline" data-send="retry">Reintentar</button></div>
+      <div class="row" id="rejected"><div class="name" role="status"></div><button type="button" class="outline" data-send="folder">Ver archivos</button></div>
+    </section>
+    <section id="audio">
+      <h2>Audio</h2>
+      <label class="voice you">Tú<select class="mic" data-set="mic"></select></label>
+      <div class="meter" role="img" aria-label="Nivel del micrófono"><i></i></div>
+      <label class="voice them">Los demás<select data-set="systemAudio"><option value="true">Audio del computador</option><option value="false">No grabar</option></select></label>
+      <div class="meter them" role="img" aria-label="Nivel del audio del computador"><i></i></div>
+      <div class="error" role="alert" data-error="mic"></div>
+      <div class="row">
+        <div><div class="name">Avisar si no se oye a alguien</div><div class="hint">Después de 40 segundos en silencio</div></div>
+        <button type="button" class="switch" role="switch" data-set="warnSilence" aria-label="Avisar si no se oye a alguien"></button>
+      </div>
+    </section>
+    <section id="grabacion">
+      <h2>Grabación</h2>
+      <div class="row">
+        <div><div class="name">Atajo de teclado</div><div class="hint">Empieza y termina de grabar</div></div>
+        <button type="button" class="outline shortcut"></button>
+      </div>
+      <div class="error" role="alert" data-error="shortcut"></div>
+      <label class="row name">Posición de la barra<select data-set="barPosition"><option value="top">Arriba, al centro</option><option value="bottom">Abajo, al centro</option><option value="free">Donde la deje</option></select></label>
+      <div class="row">
+        <div><div class="name">Mostrar la barra mientras graba</div><div class="hint">Si la ocultas, usa el atajo para terminar</div></div>
+        <button type="button" class="switch" role="switch" data-set="showBar" aria-label="Mostrar la barra mientras graba"></button>
+      </div>
+    </section>
+    <section id="notas">
+      <h2>Notas y copias</h2>
+      <label class="row name">Idioma de la transcripción<select data-set="language"><option value="es">Español</option><option value="en">Inglés</option><option value="auto">Detectar solo</option></select></label>
+      <label class="row name">Copia en este computador<select data-set="keepCopy"><option value="delete">Borrar al subir</option><option value="week">Guardar 7 días</option><option value="always">Guardar siempre</option></select></label>
+      <div class="row">
+        <div><div class="name">Proponer un título</div><div class="hint">Con el día y la hora de la reunión</div></div>
+        <button type="button" class="switch" role="switch" data-set="proposeTitle" aria-label="Proponer un título"></button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<main id="setup" class="page" hidden>
+  <form class="step" id="account-step">
+    <div><h1>Conecta tu Speakr</h1><div class="sub">Paso 1 de 2. Ahí se guardan y transcriben tus reuniones.</div></div>
+    <label class="field">Dirección del servidor<input id="server" inputmode="url" placeholder="https://speakr.miempresa.com" autocomplete="off" spellcheck="false" required></label>
+    <div class="error" role="alert" data-error="server"></div>
+    <div class="segmented">
+      <button type="button" data-auth="password">Usuario y contraseña</button>
+      <button type="button" data-auth="token">Token de API</button>
+    </div>
+    <fieldset id="by-password">
+      <label class="field">Correo o usuario<input id="user" autocomplete="username" spellcheck="false" required></label>
+      <div class="error" role="alert" data-error="user"></div>
+      <label class="field">Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
+      <div class="error" role="alert" data-error="password"></div>
+    </fieldset>
+    <fieldset id="by-token">
+      <label class="field">Token<input id="token" type="password" autocomplete="off" aria-describedby="token-hint" required></label>
+      <div class="hint" id="token-hint">Créalo en los ajustes de tu cuenta de Speakr.</div>
+      <div class="error" role="alert" data-error="token"></div>
+    </fieldset>
+    <div class="error" role="alert" data-error=""></div>
+    <div class="bottom"><button class="primary" id="connect">Conectar</button></div>
+  </form>
+  <div class="step" id="audio-step">
+    <div><h1>Prueba el audio</h1><div class="sub">Paso 2 de 2. Habla y pon a sonar algo: las dos barras deben moverse.</div></div>
+    <label class="voice you">Tú<select class="mic" data-set="mic"></select></label>
+    <div class="meter" role="img" aria-label="Nivel del micrófono"><i></i></div>
+    <label class="voice them">Los demás<select data-set="systemAudio"><option value="true">Audio del computador</option><option value="false">No grabar</option></select></label>
+    <div class="meter them" role="img" aria-label="Nivel del audio del computador"><i></i></div>
+    <div class="error" role="alert" data-error="mic"></div>
+    <div class="row">
+      <div><div class="name">Atajo de teclado</div><div class="hint">Empieza y termina de grabar</div></div>
+      <button type="button" class="outline shortcut"></button>
+    </div>
+    <div class="error" role="alert" data-error="shortcut"></div>
+    <div class="error" role="alert" data-error=""></div>
+    <div class="bottom"><button type="button" class="outline" id="back">Atrás</button><button type="button" class="primary" id="done">Listo</button></div>
+  </div>
+</main>
+
+<main id="bar" hidden>
+  <div class="strip">
+    <div class="clock"><div id="dot" aria-hidden="true"></div><div><div id="time">00:00</div><div id="state" role="status">Grabando</div></div></div>
+    <div class="names"><div class="you" id="name-mic">Tú</div><div class="them" id="name-system">Los demás</div></div>
+    <div class="wave" id="history" role="img" aria-label="Nivel de voz: arriba tú, abajo los demás"></div>
+    <div class="tools">
+      <button type="button" class="icon" data-send="mark" aria-label="Marcar este momento" title="Marcar este momento">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17.5V3h10l-2.5 3.75L15 10.5H5"/></svg>
+        <span id="count" hidden></span>
+      </button>
+      <button type="button" class="icon" id="pause" data-send="pause" aria-label="Pausar" title="Pausar">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path/></svg>
+      </button>
+      <button type="button" class="finish danger" data-send="stop">Terminar <span class="keys"></span></button>
+    </div>
+  </div>
+  <div id="silent" role="status" hidden><span></span><button type="button" data-send="audio">Revisar audio</button></div>
+</main>
+
+<main id="save" class="page" hidden>
+  <div><h1>Reunión grabada</h1><div class="sub" id="length"></div></div>
+  <div>
+    <div class="wave" id="timeline" role="img" aria-label="Recorrido de la reunión: arriba tu voz, abajo la de los demás, con los momentos marcados"></div>
+    <div class="legend"><span class="you">Tú</span><span class="them">Los demás</span><span id="marks"></span></div>
+  </div>
+  <form id="meeting">
+    <label class="field">Título<input id="title" maxlength="200" autocomplete="off"></label>
+    <label class="field"><span>Notas <span class="hint">(opcional)</span></span><textarea id="notes" rows="3" placeholder="Acuerdos, nombres o contexto para el resumen"></textarea></label>
+  </form>
+  <footer>
+    <div class="warn" id="heard" role="status"></div>
+    <div class="error" role="alert" data-error=""></div>
+    <div class="hint" id="countdown"></div>
+    <div class="actions" id="decide">
+      <button type="button" id="discard">Descartar</button>
+      <button class="primary" form="meeting">Guardar en Speakr</button>
+    </div>
+    <div class="actions" id="confirm" hidden>
+      <div role="alert">¿Borrar la grabación?<br><span class="hint">No se puede recuperar.</span></div>
+      <div class="buttons" style="margin: 0; gap: 8px"><button type="button" class="outline" id="keep">Conservar</button><button type="button" class="danger" data-send="discard">Borrar</button></div>
+    </div>
+  </footer>
+</main>
+
+<div id="toast" role="status" hidden>
+  <div><div id="head"></div><div id="detail"></div></div>
+  <div id="progress"><div class="meter" aria-hidden="true"><i></i></div><div id="percent"></div></div>
+  <div class="actions">
+    <button type="button" data-send="retry">Reintentar ahora</button>
+    <button type="button" data-send="folder">Ver archivos</button>
+    <button type="button" data-send="setup">Conectar</button>
+    <button type="button" data-send="hide" id="work">Seguir trabajando</button>
+    <button type="button" data-send="hide" id="dismiss">Cerrar</button>
+    <button type="button" data-send="download">Descargar</button>
+    <button type="button" data-send="hide" id="later" class="second">Ahora no</button>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id), all = selector => document.querySelectorAll(selector);
+  const data = window.anotio, view = $(data.view);
+  const send = message => window.ipc.postMessage(JSON.stringify(message));
+  let { settings, signedIn, startup, mics = [], pending, rejected, recording, newer, shortcutLabel } = data;
+  let section, monitoring = false, capturing = null;
+
+  // From -54 dB (silence) to 0 dB, so that a normal voice moves about two thirds of the scale.
+  const level = peak => Math.min(1, Math.max(0, 1 + Math.log10(peak || 1e-9) * 20 / 54));
+
+  function column(pair, half) {
+    const col = document.createElement('div');
+    col.className = 'col';
+    for (const peak of pair) {
+      const bar = document.createElement('b'), height = Math.max(2, level(peak) * half);
+      bar.style.height = height + 'px';
+      bar.classList.toggle('on', height > 2);
+      col.appendChild(document.createElement('span')).append(bar);
+    }
+    return col;
+  }
+
+  function clock(total) {
+    const two = n => String(n).padStart(2, '0'), hours = Math.floor(total / 3600);
+    return (hours ? hours + ':' : '') + two(Math.floor(total / 60) % 60) + ':' + two(total % 60);
+  }
+
+  // Used only when an event changes the shortcut without bringing Rust's own label.
+  function keysText(shortcut) {
+    const mac = data.platform === 'macos', names = mac ? { Control: '⌃', Alt: '⌥', Shift: '⇧', Super: '⌘' } : { Control: 'Ctrl', Super: 'Win' };
+    return shortcut.split('+').map(part => names[part] || part.replace(/^(Key|Digit)/, '')).join(mac ? '' : '+');
+  }
+
+  function render() {
+    all('.keys').forEach(e => e.textContent = shortcutLabel);
+    all('.shortcut').forEach(button => {
+      const listening = capturing === button;
+      button.textContent = listening ? 'Pulsa las teclas…' : shortcutLabel;
+      button.setAttribute('aria-label', listening ? 'Pulsa las teclas del nuevo atajo, Escape cancela' : 'Cambiar atajo, ahora ' + shortcutLabel);
+    });
+    if (!settings) return;
+
+    all('select.mic').forEach(select => {
+      const options = [['', 'Predeterminado del sistema'], ...mics.map(mic => [mic.id, mic.name])];
+      if (settings.mic && !mics.some(mic => mic.id === settings.mic)) options.push([settings.mic, 'Micrófono no disponible']);
+      select.replaceChildren(...options.map(([id, name]) => new Option(name, id)));
+    });
+    all('select[data-set]').forEach(select => select.value = String(settings[select.dataset.set] ?? ''));
+    all('[role="switch"]').forEach(button => button.setAttribute('aria-checked', !!(button.dataset.set === 'startup' ? startup : settings[button.dataset.set])));
+
+    let host = settings.server;
+    try { host = new URL(host).host || host; } catch { /* not a full address: show it as it is */ }
+    $('host').textContent = host || 'Sin servidor';
+    $('link').textContent = signedIn ? 'Conectado' : 'Sin conectar';
+    $('link').classList.toggle('on', !!signedIn);
+    $('open').hidden = !settings.server;
+    $('who').textContent = settings.auth === 'token' ? 'Token de API' : settings.user || 'Sin usuario';
+    $('change').textContent = signedIn ? 'Cambiar cuenta' : 'Conectar';
+    $('signout').hidden = !signedIn;
+    $('startup').hidden = !data.startupAvailable;
+    $('update-notice').hidden = !!data.managed;
+    $('newer').hidden = !newer;
+    $('newer').firstElementChild.textContent = 'Hay una versión nueva: ' + newer;
+
+    for (const [id, number, one, many] of [['pending', pending, 'grabación espera subir', 'grabaciones esperan subir'], ['rejected', rejected, 'grabación rechazada por Speakr', 'grabaciones rechazadas por Speakr']]) {
+      $(id).hidden = !number;
+      $(id).firstElementChild.textContent = number + ' ' + (number === 1 ? one : many);
+    }
+    $('record').className = recording ? 'danger' : 'primary';
+    $('record').firstElementChild.textContent = recording ? 'Terminar grabación' : 'Grabar reunión';
+    $('record').dataset.send = recording ? 'stop' : 'record';
+  }
+
+  function monitor(on) {
+    if (on !== monitoring) send({ type: 'monitor', on: monitoring = on });
+  }
+
+  function endCapture() {
+    if (!capturing) return;
+    capturing = null;
+    send({ type: 'capture', on: false });
+    render();
+  }
+
+  function clearErrors() {
+    view.querySelectorAll('[data-error]').forEach(e => e.textContent = '');
+    view.querySelectorAll('[aria-invalid]').forEach(e => e.removeAttribute('aria-invalid'));
+  }
+
+  function showError({ text, field }) {
+    let box = field && view.querySelector(`[data-error="${CSS.escape(field)}"]`);
+    if (!box || box.closest('[hidden]')) box = view.querySelector('[data-error=""]');
+    if (box) box.textContent = text;
+    if (data.view !== 'setup') return;
+    busy(false);
+    if (field) $(field)?.setAttribute('aria-invalid', 'true');
+  }
+
+  function busy(on) {
+    $('connect').disabled = on;
+    $('connect').textContent = on ? 'Conectando…' : 'Conectar';
+  }
+
+  function showSection(name) {
+    endCapture(); clearErrors();
+    section = name;
+    all('nav button').forEach(button => button.setAttribute('aria-pressed', button.dataset.section === section));
+    all('.content section').forEach(e => e.hidden = e.id !== section);
+    monitor(section === 'audio');
+  }
+
+  function showStep(name) {
+    endCapture(); clearErrors();
+    $('account-step').hidden = name === 'audio';
+    $('audio-step').hidden = name !== 'audio';
+    monitor(name === 'audio');
+  }
+
+  function showAuth(auth) {
+    clearErrors();
+    all('[data-auth]').forEach(button => button.setAttribute('aria-pressed', button.dataset.auth === auth));
+    for (const id of ['password', 'token']) $('by-' + id).hidden = $('by-' + id).disabled = id !== auth;
+  }
+
+  let hiding;
+  function showToast({ state, title = '', percent, text }) {
+    const [head, detail, buttons] = {
+      uploading: ['Subiendo a Speakr', title, []],
+      transcribing: ['Speakr está transcribiendo', 'Puedes cerrar esto. Las notas quedarán en Speakr.', ['work']],
+      offline: ['Sin conexión con Speakr', 'La grabación está a salvo en este computador. Se subirá sola cuando vuelva la conexión.', ['retry', 'dismiss']],
+      rejected: ['Speakr no aceptó la grabación', text || title, ['folder', 'dismiss']],
+      signedout: ['Vuelve a conectar Speakr', text || 'La grabación está a salvo en este computador.', ['setup', 'dismiss']],
+      error: ['Hubo un problema', text || title, ['dismiss']],
+      update: ['Hay una versión nueva', `Anotio ${title} está lista para descargar.`, ['download', 'later']],
+    }[state] || [];
+    if (!head) return;
+    $('head').textContent = head;
+    $('head').className = state === 'offline' ? 'warn' : '';
+    $('detail').textContent = $('detail').title = detail;
+    $('progress').hidden = state !== 'uploading';
+    $('toast').lastElementChild.hidden = state === 'uploading';
+    $('progress').querySelector('i').style.width = (percent || 0) + '%';
+    $('percent').textContent = percent == null ? '' : Math.round(percent) + '%';
+    all('#toast button').forEach(button => button.hidden = !buttons.includes(button.id || button.dataset.send));
+    $('dismiss').classList.toggle('second', buttons.length > 1);
+    clearTimeout(hiding);
+    if (state === 'transcribing') hiding = setTimeout(() => send({ type: 'hide' }), 6000);
+  }
+
+  function showTick({ seconds, peaks, paused, marks, silent }) {
+    $('bar').classList.toggle('paused', paused);
+    $('time').textContent = clock(seconds);
+    if ($('state').textContent !== (paused ? 'En pausa' : 'Grabando')) {
+      $('state').textContent = paused ? 'En pausa' : 'Grabando';
+      $('pause').title = paused ? 'Reanudar' : 'Pausar';
+      $('pause').setAttribute('aria-label', $('pause').title);
+    }
+    $('pause').querySelector('path').setAttribute('d', paused ? 'M6 3.8v12.4a.8.8 0 0 0 1.2.7l9.6-6.2a.8.8 0 0 0 0-1.4L7.2 3.1A.8.8 0 0 0 6 3.8z' : 'M5.5 3.5h3v13h-3zM11.5 3.5h3v13h-3z');
+    const count = Array.isArray(marks) ? marks.length : marks;
+    $('count').textContent = count;
+    $('count').hidden = !count;
+    for (const side of ['mic', 'system']) $('name-' + side).classList.toggle('silent', silent === side);
+    const warning = !silent ? '' : (silent === 'mic' ? 'No se oye tu micrófono' : 'No se oye a los demás') + ' desde hace 40 s';
+    if ($('silent').firstElementChild.textContent !== warning) $('silent').firstElementChild.textContent = warning;
+    $('silent').hidden = !silent;
+    if (paused) return;
+    $('history').firstElementChild.remove();
+    $('history').append(column(peaks, 19));
+  }
+
+  window.anotioEvent = event => {
+    switch (event.type) {
+      case 'levels': all('.meter:not(#progress .meter)').forEach(meter => meter.firstElementChild.style.width = level(event.peaks[meter.classList.contains('them') ? 1 : 0]) * 100 + '%'); break;
+      case 'tick': showTick(event); break;
+      case 'mics': mics = event.mics; render(); break;
+      case 'error': showError(event); break;
+      case 'toast': showToast(event); break;
+      case 'status': ({ pending, rejected, recording } = event); render(); break;
+      case 'settings':
+      case 'connected':
+        if (event.shortcutLabel) shortcutLabel = event.shortcutLabel;
+        else if (settings && event.settings.shortcut !== settings.shortcut) shortcutLabel = keysText(event.settings.shortcut);
+        settings = event.settings;
+        if (event.type === 'settings') ({ signedIn, startup, newer } = event);
+        else signedIn = true;
+        render();
+        if (event.type === 'connected' && data.view === 'setup') {
+          $('password').value = $('token').value = '';
+          busy(false);
+          showStep('audio');
+        }
+    }
+  };
+
+  view.hidden = false;
+  document.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const { send: type, set: key, section: name, auth } = button.dataset;
+    if (name) showSection(name);
+    if (auth) showAuth(auth);
+    if (type) { if (data.view === 'home') clearErrors(); send({ type }); }
+    if (button.role === 'switch') { clearErrors(); send({ type: 'set', key, value: button.getAttribute('aria-checked') !== 'true' }); }
+    if (button.classList.contains('shortcut') && !capturing) {
+      clearErrors();
+      capturing = button;
+      button.focus();
+      send({ type: 'capture', on: true });
+      render();
+    }
+  });
+  document.addEventListener('change', event => {
+    const key = event.target.dataset.set;
+    if (!key) return;
+    const value = event.target.value;
+    clearErrors();
+    send({ type: 'set', key, value: key === 'mic' ? value || null : key === 'systemAudio' ? value === 'true' : value });
+  });
+  addEventListener('keydown', event => {
+    if (!capturing || (event.key === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey)) return;
+    event.preventDefault();
+    if (event.key === 'Escape') return endCapture();
+    const held = [['Control', event.ctrlKey], ['Alt', event.altKey], ['Shift', event.shiftKey], ['Super', event.metaKey]].filter(([, down]) => down).map(([name]) => name);
+    if (!held.some(name => name !== 'Shift') || /^(Control|Alt|Shift|Meta|OS)(Left|Right)$|^CapsLock$|^$/.test(event.code)) return;
+    send({ type: 'shortcut', value: [...held, event.code].join('+') });
+    endCapture();
+  }, true);
+  addEventListener('mousedown', event => { if (capturing && !capturing.contains(event.target)) endCapture(); });
+  addEventListener('blur', endCapture);
+  document.addEventListener('focusout', event => { if (event.target === capturing) endCapture(); });
+  if (data.view === 'bar' || data.view === 'toast') view.addEventListener('mousedown', event => {
+    if (!event.button && !event.target.closest('button')) send({ type: 'drag' });
+  });
+  render();
+
+  if (data.view === 'home') showSection(data.section || 'cuenta');
+  $('version').textContent = 'Versión ' + data.version;
+  $('startup-hint').textContent = data.platform === 'macos' ? 'Queda listo en la barra de menús' : 'Queda listo en la bandeja del sistema';
+
+  if (data.view === 'setup') {
+    $('server').value = settings.server;
+    $('user').value = settings.user;
+    showAuth(settings.auth || 'password');
+    showStep(data.step || 'cuenta');
+    [$('server'), settings.auth === 'token' ? $('token') : settings.user ? $('password') : $('user')].find(input => !input.value)?.focus();
+    $('account-step').onsubmit = event => {
+      event.preventDefault(); clearErrors(); busy(true);
+      const server = $('server').value;
+      send($('by-token').disabled ? { type: 'login', server, user: $('user').value, password: $('password').value } : { type: 'token', server, token: $('token').value });
+    };
+    $('back').onclick = () => showStep('cuenta');
+    $('done').onclick = () => { monitor(false); send({ type: 'close' }); };
+  }
+
+  if (data.view === 'bar') {
+    $('history').append(...Array.from({ length: 40 }, () => column([0, 0], 19)));
+    showTick({ seconds: 0, peaks: [0, 0], paused: false, marks: 0, silent: null });
+  }
+
+  if (data.view === 'save') {
+    const { seconds, marks = [], levels = [] } = data;
+    const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
+    $('length').textContent = [hours && hours + ' h', minutes && minutes + ' min', seconds % 60 + ' s'].filter(Boolean).join(' ') + ', ' + data.when;
+    $('timeline').append(...levels.map(pair => column(pair, 28)), ...marks.map(mark => {
+      const flag = document.createElement('div');
+      flag.className = 'flag';
+      flag.style.left = Math.min(mark / (seconds || 1), .97) * 100 + '%';
+      return flag;
+    }));
+    $('marks').textContent = !marks.length ? 'Sin momentos marcados' : marks.length === 1 ? '1 momento marcado' : marks.length + ' momentos marcados';
+    $('heard').textContent = !data.mic && !data.system ? 'No se escuchó nada. Revisa los permisos de audio.'
+      : !data.mic ? 'No se escuchó tu micrófono.'
+      : !data.system ? 'Solo se escuchó tu micrófono, no el audio del computador.' : '';
+
+    const written = () => ({ title: $('title').value, notes: $('notes').value });
+    const save = () => send({ type: 'save', ...written() });
+    $('title').value = data.title;
+    $('title').focus(); $('title').select();
+    $('meeting').onsubmit = event => { event.preventDefault(); save(); };
+    $('meeting').oninput = () => send({ type: 'draft', ...written() });
+    const confirmDiscard = on => {
+      $('decide').hidden = on;
+      $('confirm').hidden = !on;
+      $(on ? 'keep' : 'discard').focus();
+    };
+    $('discard').onclick = () => confirmDiscard(true);
+    $('keep').onclick = () => confirmDiscard(false);
+
+    // Saves by itself if nobody is there. Any sign of activity stops the countdown.
+    let left = 30;
+    const show = () => $('countdown').textContent = `Se guarda sola en ${left} s`;
+    const timer = setInterval(() => { left -= 1; show(); if (!left) { stop(); save(); } }, 1000);
+    const stop = () => { clearInterval(timer); $('countdown').textContent = ''; };
+    for (const activity of ['keydown', 'mousedown', 'input']) addEventListener(activity, stop);
+    show();
+  }
+
+  if (data.view === 'toast') showToast(typeof data.state === 'object' ? data.state : data);
+</script>
+</html>

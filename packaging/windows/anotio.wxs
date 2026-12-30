@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Per-machine package for central deployment. Built by package.ps1, which passes Version and SourceDir. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- UpgradeCode identifies the app across versions: never change it. -->
+  <Package Name="Anotio" Manufacturer="Mario Serrano" Version="$(Version)" Scope="perMachine"
+           UpgradeCode="0B8D4A63-52F1-4C7E-A9D3-7E16C8B2F540" Language="1033" Codepage="1252">
+    <!-- Windows Installer closes a running Anotio through Restart Manager; this keeps it from restarting the computer. -->
+    <Property Id="REBOOT" Value="ReallySuppress" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Anotio is already installed. Ya hay una versión más reciente de Anotio instalada." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="Anotio.ico" SourceFile="assets\anotio.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Anotio.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/marioser/anotio" />
+
+    <!-- SERVER: the address Anotio suggests on first use. An upgrade without it keeps the remembered one.
+         The registry search overwrites the property, so a value given by hand is set aside and put back. -->
+    <Property Id="SERVER" Secure="yes">
+      <RegistrySearch Id="RememberedServer" Root="HKLM" Key="Software\Anotio" Name="server" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="CMDLINE_SERVER" Secure="yes" />
+    <SetProperty Id="CMDLINE_SERVER" Value="[SERVER]" Before="AppSearch" Condition="SERVER" />
+    <SetProperty Id="SERVER" Value="[CMDLINE_SERVER]" After="AppSearch" Condition="CMDLINE_SERVER" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Anotio" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!-- Nothing here reaches %LOCALAPPDATA%\Anotio, where each user's recordings and settings are. -->
+    <Feature Id="Main">
+      <Component Directory="INSTALLFOLDER">
+        <File Source="$(SourceDir)\Anotio.exe">
+          <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="Anotio" WorkingDirectory="INSTALLFOLDER" />
+        </File>
+      </Component>
+      <Component Directory="INSTALLFOLDER">
+        <File Source="$(SourceDir)\LICENSE" />
+      </Component>
+      <Component Directory="INSTALLFOLDER">
+        <File Source="$(SourceDir)\THIRD-PARTY-LICENSES.md" />
+      </Component>
+      <!-- Tells the app an administrator manages this computer. Only the .msi writes it. -->
+      <Component Id="ManagedSetting" Directory="INSTALLFOLDER">
+        <RegistryValue Root="HKLM" Key="Software\Anotio" Name="managed" Type="integer" Value="1" KeyPath="yes" />
+        <IniFile Id="ManagedIni" Directory="INSTALLFOLDER" Name="anotio.ini" Section="Anotio" Key="managed" Value="1" Action="addLine" />
+      </Component>
+      <Component Id="ServerSetting" Directory="INSTALLFOLDER" Condition="SERVER">
+        <RegistryValue Root="HKLM" Key="Software\Anotio" Name="server" Type="string" Value="[SERVER]" KeyPath="yes" />
+        <IniFile Id="ServerIni" Directory="INSTALLFOLDER" Name="anotio.ini" Section="Anotio" Key="server" Value="[SERVER]" Action="addLine" />
+      </Component>
+    </Feature>
+  </Package>
+</Wix>
